@@ -19,7 +19,7 @@ var pb = require('./lib/pb'), msgs = require('./lib/messages'), Mdns = require('
 var I18N = require('../i18n');   // translations shared with the app UI (app folder)
 var M = msgs.M, E = msgs.E;
 
-var VERSION = '0.8.1';
+var VERSION = '0.8.2';
 var DATA_DIR = process.env.LGTV_ASSIST_DATA || '/media/developer/lgtv-assist';
 // LGTV_ASSIST_TMP: prefix of the log/status/pid files (default keeps the paths the TV service reads); for tests
 var TMP = process.env.LGTV_ASSIST_TMP || '/tmp/lgtv-assist';
@@ -1000,7 +1000,11 @@ var staleUntil = 0, staleTimer = null;
 
 function sendStart(s) {
   s.deferred = false;
-  s.client.send('VoiceAssistantRequest', { start: true, flags: s.flags, conversation_id: s.conversationId || '', wake_word_phrase: s.wakeWordPhrase || '' });
+  // audio_settings must be sent: without it, Home Assistant 2026.12 (aioesphomeapi 46) reads
+  // volume_multiplier as 0.0 and multiplies the whole recording by zero (STT then hears silence).
+  s.client.send('VoiceAssistantRequest', { start: true, flags: s.flags, conversation_id: s.conversationId || '',
+    audio_settings: { noise_suppression_level: 0, auto_gain: 0, volume_multiplier: 1.0 },
+    wake_word_phrase: s.wakeWordPhrase || '' });
 }
 function staleClear() {
   staleUntil = 0; clearTimeout(staleTimer);

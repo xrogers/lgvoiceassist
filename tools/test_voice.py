@@ -98,12 +98,14 @@ class Voice:
     def __init__(self, client):
         self.client = client
         self.starts = []
+        self.settings = []
         self.audio = bytearray()
         self.stops = 0
         client.subscribe_voice_assistant(handle_start=self.on_start, handle_stop=self.on_stop, handle_audio=self.on_audio)
 
     async def on_start(self, conversation_id, flags, audio_settings, wake_word_phrase):
         self.starts.append(flags)
+        self.settings.append(audio_settings)
         self.audio = bytearray()
         return 0                      # port 0 = audio over the API connection
 
@@ -147,6 +149,9 @@ async def session_suite(encryption):
         voice = Voice(client)
         check(label + ": daemon starts a wake word run", await wait_for(lambda: voice.starts, 25), d.log()[-600:])
         check(label + ": run asks for wake word + VAD (flags 3)", voice.starts[:1] == [3], voice.starts)
+        # Home Assistant multiplies the audio by volume_multiplier, and reads a missing audio_settings as 0.0
+        vm = voice.settings[0].volume_multiplier if voice.settings else None
+        check(label + ": run sends audio_settings with volume_multiplier 1.0 (else the audio is silenced)", vm == 1.0, vm)
         await wait_for(lambda: len(voice.audio) >= 64000, 10)
         got = bytes(voice.audio)
         check(label + ": 2 s of microphone audio arrived (%d bytes)" % len(got), len(got) >= 64000)
