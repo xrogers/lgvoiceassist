@@ -311,8 +311,11 @@ function registerVc(attempt) {
   attempt = attempt || 0;
   var reg = vcMethods(), n = 0;
   try {
-    var hs = [false, true].map(function (pub) {
-      var h = new palmbus.Handle(VC, pub);
+    // Up to webOS 25: Handle(name, isPublic), one handle per bus. webOS 26 changed it to Handle(name, appId): a boolean
+    // throws "basic_string::_S_construct null not valid", and a single one-argument handle works.
+    var priv = null;
+    try { priv = new palmbus.Handle(VC, false); } catch (e1) { if (!/_S_construct/.test(e1.message)) throw e1; }
+    var hs = (priv ? [priv, new palmbus.Handle(VC, true)] : [new palmbus.Handle(VC)]).map(function (h) {
       n = 0;
       Object.keys(reg.methods).forEach(function (cat) {
         Object.keys(reg.methods[cat]).forEach(function (m) { h.registerMethod(cat, m); n++; });
